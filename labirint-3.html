@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b0f14">
+<title>Лабиринт — собери монеты</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  font-family:"PT Sans",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  color:#e9f1f4;background:#0b0f14;overflow:hidden;
+  display:flex;flex-direction:column;
+  -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;
+}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+  background:
+    radial-gradient(640px 420px at 12% 8%,rgba(94,234,212,.10),transparent 70%),
+    radial-gradient(720px 520px at 88% 92%,rgba(196,181,253,.08),transparent 70%);}
+.hidden{display:none!important}
+
+/* ---------- Шапка ---------- */
+#hud{position:relative;z-index:10;display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+  padding:10px 14px;padding-top:calc(10px + env(safe-area-inset-top))}
+.chips{display:flex;gap:8px;flex:1;justify-content:center;flex-wrap:wrap;min-width:0}
+.chip{display:inline-flex;align-items:center;gap:8px;padding:7px 14px;border-radius:999px;
+  background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.09);
+  -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);font-variant-numeric:tabular-nums;white-space:nowrap}
+.chip .lbl{font-size:11px;color:#9fb3bd;text-transform:uppercase;letter-spacing:.08em}
+.chip .val{font-size:15px;font-weight:700}
+.coin-dot{width:12px;height:12px;border-radius:50%;flex:none;
+  background:radial-gradient(circle at 35% 30%,#fff3c4,#f5b642 60%,#b97d1e)}
+.btn{appearance:none;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.06);
+  color:#e9f1f4;font:inherit;font-size:14px;padding:9px 16px;border-radius:999px;cursor:pointer;
+  transition:transform .15s,background .2s;white-space:nowrap}
+.btn:hover{background:rgba(255,255,255,.12)}
+.btn:active{transform:scale(.96)}
+.btn:focus-visible{outline:2px solid #5eead4;outline-offset:2px}
+.btn.primary{background:linear-gradient(135deg,#5eead4,#34d399);color:#052a21;font-weight:700;border:none}
+.btn.primary:hover{filter:brightness(1.08)}
+
+/* ---------- Поле ---------- */
+#stage{position:relative;flex:1;min-height:0}
+#cv{position:absolute;inset:0;touch-action:none;display:block}
+
+/* ---------- Кнопки-стрелки ---------- */
+#dpad{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom));
+  display:none;grid-template-columns:repeat(3,56px);grid-auto-rows:56px;gap:8px;z-index:5}
+.dp{border-radius:16px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);
+  color:#e9f1f4;font-size:22px;line-height:1;display:flex;align-items:center;justify-content:center;
+  touch-action:none;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.dp:active{background:rgba(94,234,212,.28);transform:scale(.94)}
+.dp:focus-visible{outline:2px solid #5eead4}
+.dp.up{grid-column:2;grid-row:1}.dp.left{grid-column:1;grid-row:2}
+.dp.down{grid-column:2;grid-row:2}.dp.right{grid-column:3;grid-row:2}
+@media (pointer:coarse),(max-width:760px){#dpad{display:grid}}
+
+/* ---------- Оверлеи ---------- */
+.overlay{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;
+  padding:18px;background:rgba(7,10,15,.72);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);overflow:auto}
+.panel{width:min(560px,100%);margin:auto;background:rgba(21,29,38,.85);border:1px solid rgba(255,255,255,.1);
+  border-radius:26px;padding:30px 26px;box-shadow:0 26px 70px rgba(0,0,0,.55);text-align:center}
+h1{font-size:clamp(30px,7vw,46px);font-weight:800;letter-spacing:.05em;
+  background:linear-gradient(90deg,#5eead4,#7dd3fc,#c4b5fd);
+  -webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{color:#9fb3bd;font-size:15px;margin-top:6px}
+.logo{width:64px;height:64px;margin:0 auto 14px;opacity:.95}
+#levels{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin:22px 0 16px}
+@media (max-width:420px){#levels{grid-template-columns:1fr}}
+.card{position:relative;text-align:left;padding:16px;border-radius:18px;cursor:pointer;
+  background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);color:#e9f1f4;font:inherit;
+  display:flex;flex-direction:column;gap:4px;transition:transform .15s,border-color .2s,background .2s}
+.card:hover{transform:translateY(-3px);border-color:rgba(94,234,212,.55);background:rgba(94,234,212,.08)}
+.card:focus-visible{outline:2px solid #5eead4;outline-offset:2px}
+.card .dot{width:10px;height:10px;border-radius:50%;position:absolute;top:16px;right:16px}
+.card .nm{font-size:17px;font-weight:700;padding-right:20px}
+.card .sz{font-size:13px;color:#9fb3bd}
+.card .rec{font-size:12px;color:#5eead4;margin-top:6px;min-height:15px}
+.hint{font-size:13px;color:#7d919c;line-height:1.55}
+.hint b{color:#b9cbd4;font-weight:700}
+
+.win-stats{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin:20px 0}
+.wstat{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:14px;
+  padding:10px 16px;min-width:88px}
+.wstat .l{display:block;font-size:11px;color:#9fb3bd;text-transform:uppercase;letter-spacing:.08em}
+.wstat .v{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
+.badge{display:inline-block;padding:7px 16px;border-radius:999px;font-size:13px;font-weight:700;margin-bottom:8px}
+.badge.rec{background:rgba(94,234,212,.15);color:#5eead4;border:1px solid rgba(94,234,212,.4)}
+.badge.all{background:rgba(245,182,66,.15);color:#ffd166;border:1px solid rgba(245,182,66,.4)}
+.win-btns{display:flex;gap:10px;justify-content:center;margin-top:18px;flex-wrap:wrap}
+.win-btns .btn{padding:11px 22px;font-size:15px}
+
+@media (max-width:620px){
+  .chip{padding:6px 11px}
+  .chip .lbl{display:none}
+  .chip .val{font-size:14px}
+  .btn{padding:8px 13px;font-size:13px}
+  .panel{padding:24px 18px}
+}
+@media (prefers-reduced-motion:reduce){
+  *{animation:none!important;transition:none!important}
+}
+</style>
+</head>
+<body>
+
+<header id="hud" class="hidden">
+  <button id="btnMenu" class="btn" type="button">Меню</button>
+  <div class="chips">
+    <div class="chip"><span class="lbl">Время</span><span class="val" id="timeVal">0:00</span></div>
+    <div class="chip"><span class="lbl">Шаги</span><span class="val" id="stepsVal">0</span></div>
+    <div class="chip"><span class="coin-dot" aria-hidden="true"></span><span class="val" id="coinsVal">0/0</span></div>
+  </div>
+  <button id="btnRestart" class="btn" type="button">Заново</button>
+</header>
+
+<main id="stage">
+  <canvas id="cv"></canvas>
+  <div id="dpad" aria-label="Управление">
+    <button class="dp up" data-dir="up" type="button" aria-label="Вверх">↑</button>
+    <button class="dp left" data-dir="left" type="button" aria-label="Влево">←</button>
+    <button class="dp down" data-dir="down" type="button" aria-label="Вниз">↓</button>
+    <button class="dp right" data-dir="right" type="button" aria-label="Вправо">→</button>
+  </div>
+</main>
+
+<div id="menu" class="overlay">
+  <div class="panel">
+    <svg class="logo" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+      <rect x="4" y="4" width="56" height="56" rx="12" stroke="#5eead4" stroke-width="4"/>
+      <path d="M14 24h16v16h20" stroke="#7dd3fc" stroke-width="4" stroke-linecap="round"/>
+      <path d="M44 14v16M24 50h16" stroke="#c4b5fd" stroke-width="4" stroke-linecap="round"/>
+      <circle cx="50" cy="50" r="4.5" fill="#ffd166"/>
+    </svg>
+    <h1>ЛАБИРИНТ</h1>
+    <p class="sub">Найди выход и собери все монеты</p>
+    <div id="levels"></div>
+    <p class="hint"><b>Компьютер:</b> стрелки или WASD, R — заново, M — меню.<br>
+    <b>Телефон:</b> свайпы по полю или кнопки внизу экрана.</p>
+  </div>
+</div>
+
+<div id="win" class="overlay hidden">
+  <div class="panel">
+    <h1>Выход найден!</h1>
+    <div class="win-stats">
+      <div class="wstat"><span class="l">Время</span><span class="v" id="wTime">0:00</span></div>
+      <div class="wstat"><span class="l">Шаги</span><span class="v" id="wSteps">0</span></div>
+      <div class="wstat"><span class="l">Монеты</span><span class="v" id="wCoins">0 / 0</span></div>
+    </div>
+    <div id="wRecord" class="badge rec hidden">Новый рекорд!</div>
+    <div id="wAll" class="badge all hidden">Все монеты собраны!</div>
+    <div class="win-btns">
+      <button id="wAgain" class="btn primary" type="button">Ещё раз</button>
+      <button id="wMenu" class="btn" type="button">Меню</button>
+    </div>
+  </div>
+</div>
+
+<script>
+'use strict';
+const LEVELS=[
+  {name:'Новичок', cols:11, rows:11, dot:'#5eead4'},
+  {name:'Любитель', cols:17, rows:17, dot:'#7dd3fc'},
+  {name:'Мастер', cols:25, rows:25, dot:'#c4b5fd'},
+  {name:'Кошмар', cols:35, rows:35, dot:'#fb7185'}
+];
+const $=s=>document.querySelector(s);
+const cv=$('#cv'), ctx=cv.getContext('2d'), stage=$('#stage');
+const reduceMotion=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+var state='menu', levelIndex=0, cols=0, rows=0, grid=[];
+var player=null, exitCell=null, coins=[], collected=0;
+var steps=0, started=false, startTime=0, timerId=null;
+var cell=24, ox=0, oy=0, W=0, H=0;
+var particles=[];
+
+function fmt(t){
+  t=Math.max(0,t);
+  return Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
+}
+function shuffle(a){
+  for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));const t=a[i];a[i]=a[j];a[j]=t;}
+  return a;
+}
+
+function genMaze(c,r){
+  grid=[];
+  for(let y=0;y<r;y++){
+    const row=[];
+    for(let x=0;x<c;x++)row.push({t:true,r:true,b:true,l:true,vis:false,coin:false,trail:false});
+    grid.push(row);
+  }
+  const stack=[[0,0]];
+  grid[0][0].vis=true;
+  while(stack.length){
+    const top=stack[stack.length-1], x=top[0], y=top[1], nbs=[];
+    if(y>0&&!grid[y-1][x].vis)nbs.push([x,y-1,'t','b']);
+    if(x<c-1&&!grid[y][x+1].vis)nbs.push([x+1,y,'r','l']);
+    if(y<r-1&&!grid[y+1][x].vis)nbs.push([x,y+1,'b','t']);
+    if(x>0&&!grid[y][x-1].vis)nbs.push([x-1,y,'l','r']);
+    if(!nbs.length){stack.pop();continue;}
+    const ch=nbs[Math.floor(Math.random()*nbs.length)];
+    grid[y][x][ch[2]]=false;
+    grid[ch[1]][ch[0]][ch[3]]=false;
+    grid[ch[1]][ch[0]].vis=true;
+    stack.push([ch[0],ch[1]]);
+  }
+}
+
+function placeCoins(){
+  coins=[];
+  const total=Math.max(6,Math.round(cols*rows*0.07));
+  const cells=[];
+  for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){
+    if((x===0&&y===0)||(x===cols-1&&y===rows-1))continue;
+    cells.push([x,y]);
+  }
+  shuffle(cells);
+  const n=Math.min(total,cells.length);
+  for(let i=0;i<n;i++){
+    grid[cells[i][1]][cells[i][0]].coin=true;
+    coins.push(cells[i]);
+  }
+}
+
+function startLevel(i){
+  levelIndex=i;
+  cols=LEVELS[i].cols; rows=LEVELS[i].rows;
+  genMaze(cols,rows);
+  exitCell={x:cols-1,y:rows-1};
+  placeCoins();
+  player={x:0,y:0,rx:0,ry:0};
+  grid[0][0].trail=true;
+  collected=0; steps=0; started=false;
+  if(timerId){clearInterval(timerId); timerId=null;}
+  particles=[];
+  state='play';
+  $('#menu').classList.add('hidden');
+  $('#win').classList.add('hidden');
+  $('#hud').classList.remove('hidden');
+  $('#stepsVal').textContent='0';
+  $('#coinsVal').textContent='0/'+coins.length;
+  $('#timeVal').textContent='0:00';
+  layout();
+}
+
+function tick(){
+  if(started&&state==='play'){
+    $('#timeVal').textContent=fmt((performance.now()-startTime)/1000);
+  }
+}
+
+const DIRS={
+  up:{dx:0,dy:-1,w:'t'}, down:{dx:0,dy:1,w:'b'},
+  left:{dx:-1,dy:0,w:'l'}, right:{dx:1,dy:0,w:'r'}
+};
+function tryMove(dir){
+  if(state!=='play')return;
+  const d=DIRS[dir], c=grid[player.y][player.x];
+  if(c[d.w])return;
+  player.x+=d.dx; player.y+=d.dy;
+  steps++;
+  $('#stepsVal').textContent=steps;
+  if(!started){started=true; startTime=performance.now(); timerId=setInterval(tick,200);}
+  const cellObj=grid[player.y][player.x];
+  cellObj.trail=true;
+  if(cellObj.coin){
+    cellObj.coin=false;
+    collected++;
+    $('#coinsVal').textContent=collected+'/'+coins.length;
+    particles.push({x:player.x,y:player.y,t:0});
+  }
+  if(player.x===exitCell.x&&player.y===exitCell.y)win();
+}
+
+function win(){
+  state='won';
+  if(timerId){clearInterval(timerId); timerId=null;}
+  const t=started?(performance.now()-startTime)/1000:0;
+  $('#timeVal').textContent=fmt(t);
+  let rec=0;
+  try{rec=parseFloat(localStorage.getItem('lab_rec_'+levelIndex))||0;}catch(e){}
+  const isRec=!rec||t<rec;
+  if(isRec){try{localStorage.setItem('lab_rec_'+levelIndex,String(t));}catch(e){}}
+  $('#wTime').textContent=fmt(t);
+  $('#wSteps').textContent=steps;
+  $('#wCoins').textContent=collected+' / '+coins.length;
+  $('#wRecord').classList.toggle('hidden',!isRec);
+  $('#wAll').classList.toggle('hidden',!(coins.length>0&&collected===coins.length));
+  $('#win').classList.remove('hidden');
+}
+
+function toMenu(){
+  if(timerId){clearInterval(timerId); timerId=null;}
+  state='menu';
+  $('#win').classList.add('hidden');
+  $('#hud').classList.add('hidden');
+  buildMenu();
+  $('#menu').classList.remove('hidden');
+}
+
+function buildMenu(){
+  const wrap=$('#levels');
+  wrap.innerHTML='';
+  LEVELS.forEach((L,i)=>{
+    let rec=0;
+    try{rec=parseFloat(localStorage.getItem('lab_rec_'+i))||0;}catch(e){}
+    const card=document.createElement('button');
+    card.type='button'; card.className='card';
+    const dot=document.createElement('span');
+    dot.className='dot'; dot.style.background=L.dot;
+    const nm=document.createElement('span'); nm.className='nm'; nm.textContent=L.name;
+    const sz=document.createElement('span'); sz.className='sz'; sz.textContent=L.cols+'×'+L.rows;
+    const recEl=document.createElement('span'); recEl.className='rec';
+    recEl.textContent=rec>0?('рекорд: '+fmt(rec)):'ещё не пройден';
+    card.appendChild(dot); card.appendChild(nm); card.appendChild(sz); card.appendChild(recEl);
+    card.addEventListener('click',()=>startLevel(i));
+    wrap.appendChild(card);
+  });
+}
+
+/* ---------- Геометрия и отрисовка ---------- */
+function layout(){
+  const dpr=Math.min(window.devicePixelRatio||1,2.5);
+  const r=stage.getBoundingClientRect();
+  if(r.width<2||r.height<2)return;
+  cv.width=Math.round(r.width*dpr);
+  cv.height=Math.round(r.height*dpr);
+  cv.style.width=r.width+'px';
+  cv.style.height=r.height+'px';
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  W=r.width; H=r.height;
+  const pad=cols>25?10:18;
+  cell=Math.max(8,Math.min((W-pad*2)/cols,(H-pad*2)/rows));
+  ox=Math.round((W-cell*cols)/2);
+  oy=Math.round((H-cell*rows)/2);
+}
+window.addEventListener('resize',layout);
+
+function px(x){return ox+x*cell;}
+function py(y){return oy+y*cell;}
+
+function draw(t,dt){
+  ctx.clearRect(0,0,W,H);
+  if(!grid.length)return;
+  // пройденный путь
+  ctx.fillStyle='rgba(94,234,212,0.07)';
+  for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){
+    if(grid[y][x].trail)ctx.fillRect(px(x)+cell*0.12,py(y)+cell*0.12,cell*0.76,cell*0.76);
+  }
+  // стены
+  ctx.strokeStyle='rgba(150,172,192,0.9)';
+  ctx.lineWidth=Math.max(2,cell*0.13);
+  ctx.lineCap='round';
+  ctx.beginPath();
+  for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){
+    const c=grid[y][x];
+    if(c.t){ctx.moveTo(px(x),py(y));ctx.lineTo(px(x+1),py(y));}
+    if(c.l){ctx.moveTo(px(x),py(y));ctx.lineTo(px(x),py(y+1));}
+    if(x===cols-1&&c.r){ctx.moveTo(px(x+1),py(y));ctx.lineTo(px(x+1),py(y+1));}
+    if(y===rows-1&&c.b){ctx.moveTo(px(x),py(y+1));ctx.lineTo(px(x+1),py(y+1));}
+  }
+  ctx.stroke();
+  // выход
+  const pul=reduceMotion?1:1+0.12*Math.sin(t*3);
+  ctx.save();
+  ctx.shadowColor='#5eead4';
+  ctx.shadowBlur=cell*(reduceMotion?0.4:0.9);
+  ctx.fillStyle='#5eead4';
+  const ex=px(exitCell.x)+cell/2, ey=py(exitCell.y)+cell/2, er=cell*0.22*pul;
+  ctx.beginPath(); ctx.arc(ex,ey,er,0,Math.PI*2); ctx.fill();
+  ctx.restore();
+  ctx.fillStyle='#06251e';
+  ctx.beginPath(); ctx.arc(ex,ey,er*0.4,0,Math.PI*2); ctx.fill();
+  // монеты
+  for(const [cx,cy] of coins){
+    const cxx=px(cx)+cell/2, cyy=py(cy)+cell/2;
+    const bob=reduceMotion?0:Math.sin(t*2.6+(cx*7+cy*13))*cell*0.04;
+    const r=cell*0.16*(reduceMotion?1:1+0.06*Math.sin(t*3+(cx*5+cy*11)));
+    ctx.save();
+    ctx.shadowColor='#f5b642'; ctx.shadowBlur=cell*0.35;
+    ctx.fillStyle='#ffd166';
+    ctx.beginPath(); ctx.arc(cxx,cyy+bob,r,0,Math.PI*2); ctx.fill();
+    ctx.restore();
+    ctx.fillStyle='#b97d1e';
+    ctx.beginPath(); ctx.arc(cxx,cyy+bob,r*0.45,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='rgba(255,255,255,0.85)';
+    ctx.beginPath(); ctx.arc(cxx-r*0.32,cyy+bob-r*0.32,r*0.22,0,Math.PI*2); ctx.fill();
+  }
+  // искры при сборе монеты
+  if(particles.length){
+    ctx.lineWidth=Math.max(1.5,cell*0.06);
+    for(let i=particles.length-1;i>=0;i--){
+      const p=particles[i];
+      p.t+=dt;
+      if(p.t>0.5){particles.splice(i,1);continue;}
+      const a=1-p.t/0.5;
+      ctx.strokeStyle='rgba(255,209,102,'+a.toFixed(2)+')';
+      ctx.beginPath();
+      ctx.arc(px(p.x)+cell/2,py(p.y)+cell/2,cell*(0.2+p.t*1.7),0,Math.PI*2);
+      ctx.stroke();
+    }
+  }
+  // игрок
+  player.rx+=(player.x-player.rx)*Math.min(1,dt*13);
+  player.ry+=(player.y-player.ry)*Math.min(1,dt*13);
+  const pxx=px(player.rx)+cell/2, pyy=py(player.ry)+cell/2;
+  ctx.save();
+  ctx.shadowColor='#ffb454'; ctx.shadowBlur=cell*(reduceMotion?0.5:0.9);
+  ctx.fillStyle='#ffb454';
+  ctx.beginPath(); ctx.arc(pxx,pyy,cell*0.3,0,Math.PI*2); ctx.fill();
+  ctx.restore();
+  ctx.fillStyle='#ffe3b8';
+  ctx.beginPath(); ctx.arc(pxx-cell*0.09,pyy-cell*0.1,cell*0.1,0,Math.PI*2); ctx.fill();
+}
+
+let lastTs=0;
+function frame(ts){
+  requestAnimationFrame(frame);
+  const dt=Math.min(0.05,(ts-lastTs)/1000||0.016);
+  lastTs=ts;
+  if(state==='menu'||!player)return;
+  draw(ts/1000,dt);
+}
+requestAnimationFrame(frame);
+
+/* ---------- Управление ---------- */
+window.addEventListener('keydown',e=>{
+  if(e.key==='Escape'||e.key==='m'||e.key==='M'||e.key==='ь'||e.key==='Ь'){
+    if(state!=='menu')toMenu();
+    return;
+  }
+  if(e.key==='r'||e.key==='R'||e.key==='к'||e.key==='К'){
+    if(state==='play'||state==='won')startLevel(levelIndex);
+    return;
+  }
+  const map={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',
+    w:'up',s:'down',a:'left',d:'right',ц:'up',ы:'down',ф:'left',в:'right'};
+  const dir=map[e.key];
+  if(dir){e.preventDefault(); tryMove(dir);}
+});
+
+document.querySelectorAll('.dp').forEach(b=>{
+  const dir=b.dataset.dir;
+  let iv=null;
+  const press=e=>{e.preventDefault(); tryMove(dir); if(!iv)iv=setInterval(()=>tryMove(dir),170);};
+  const rel=()=>{if(iv){clearInterval(iv); iv=null;}};
+  b.addEventListener('pointerdown',press);
+  ['pointerup','pointercancel','pointerleave'].forEach(ev=>b.addEventListener(ev,rel));
+  b.addEventListener('contextmenu',e=>e.preventDefault());
+});
+
+let sx=0, sy=0, swiped=false;
+stage.addEventListener('touchstart',e=>{
+  if(state!=='play')return;
+  const t=e.touches[0];
+  sx=t.clientX; sy=t.clientY; swiped=false;
+},{passive:true});
+stage.addEventListener('touchmove',e=>{
+  if(state!=='play'||swiped)return;
+  e.preventDefault();
+  const t=e.touches[0], dx=t.clientX-sx, dy=t.clientY-sy;
+  if(Math.hypot(dx,dy)>26){
+    swiped=true;
+    tryMove(Math.abs(dx)>Math.abs(dy)?(dx>0?'right':'left'):(dy>0?'down':'up'));
+  }
+},{passive:false});
+stage.addEventListener('touchend',()=>{swiped=false;},{passive:true});
+
+$('#btnMenu').addEventListener('click',toMenu);
+$('#btnRestart').addEventListener('click',()=>startLevel(levelIndex));
+$('#wAgain').addEventListener('click',()=>startLevel(levelIndex));
+$('#wMenu').addEventListener('click',toMenu);
+
+buildMenu();
+</script>
+</body>
+</html>
